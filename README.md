@@ -1,42 +1,32 @@
-# Storage Analyzer
+# Disk Analyzer
 
-Shows what takes up the space on this Mac as a sunburst chart you can click into.
+Shows what takes up the space on your Mac as a sunburst chart you can click
+into, so you can find the biggest folders and files.
 
-## Build
+## Use it
 
-macOS only. Needs Go and the Xcode command line tools.
+1. Download this repository (**Code → Download ZIP**, or `git clone`).
+2. Double-click **Disk Analyzer**.
 
-    go build -o storage-analyzer .
+It scans your home folder and opens the page in your browser. There is no
+window and no Dock icon; the page is the app. It stops when you press Quit on
+the page, or a minute after you close its tab. Opening it again while it runs
+just shows the page again.
 
-## The app
+It runs on macOS 12 or later, on Apple silicon and Intel. Nothing leaves your
+Mac: the page is served to this Mac only and the app contacts nothing else.
 
-    ./build-app.sh
+macOS asks two things the first time:
 
-makes `Storage Analyzer.app` in this folder. Double-click it (or drag it to
-Applications first): it scans your home folder and opens the page in your
-browser. There is no window and no Dock icon; the page is the app. It stops
-when you press Quit on the page, or a minute after you close its tab.
-Opening it again while it runs just shows the page again.
-
-The first time, macOS asks whether it may read Desktop, Documents and
-Downloads. For complete numbers give it Full Disk Access instead (System
-Settings, Privacy & Security, Full Disk Access). macOS ties these permissions
-to the exact build, so it asks again after you rebuild the app.
-
-To change the icon: `swift app/make-icon.swift picture.png app/AppIcon.icns`,
-then build the app again.
-
-## Run from a terminal
-
-    ./storage-analyzer            # your home folder
-    ./storage-analyzer ~/code     # any folder
-    ./storage-analyzer -disk      # the whole startup disk
-
-It scans, opens the page in your browser and keeps running until you press
-Ctrl+C or Quit on the page. The page is only reachable from this Mac.
-
-Other flags: `-port 7979`, `-no-open`, `-summary` (print the result in the
-terminal instead of opening a page), `-workers N`.
+- **"Apple could not verify…"** A downloaded copy does not open straight away,
+  because the app is not notarized by Apple (that takes a paid developer
+  account). Open System Settings → Privacy & Security, scroll down to Security
+  and press **Open Anyway**. On macOS 14 and earlier, right-click the app and
+  choose Open instead. A copy from `git clone`, or one you build yourself,
+  opens without this step.
+- **Access to Desktop, Documents and Downloads.** For complete numbers give
+  Disk Analyzer Full Disk Access instead (System Settings → Privacy &
+  Security → Full Disk Access).
 
 ## Using the page
 
@@ -45,6 +35,7 @@ terminal instead of opening a page), `-workers N`.
 - "Show in Finder" (the folder icon on each row) selects the item in Finder, where you
   can delete it. The page itself never deletes anything.
 - "Largest files overall" lists the biggest files of the whole scan.
+- "Scan another folder…" scans any folder, or the whole startup disk.
 - After deleting things, press Rescan.
 
 ## What the numbers mean
@@ -58,14 +49,43 @@ terminal instead of opening a page), `-workers N`.
 - A whole-disk scan adds the volumes macOS manages itself as single blocks, so
   its total equals the disk's used space.
 - Folders macOS refuses to open are listed under "folders couldn't be read".
-  Give your terminal app Full Disk Access (System Settings → Privacy &
-  Security) to include them; folders of the system or other users also need
+  Give Disk Analyzer Full Disk Access to include them. Folders of the system
+  or of other users stay unreadable unless you run it from a terminal with
   `sudo`.
+
+## Build it yourself
+
+Needs Go and the Xcode command line tools.
+
+    ./src/build-app.sh
+
+rebuilds `Disk Analyzer.app` from the source in `src/`. Run it after changing
+the source, so the app here matches it. macOS ties the app's permissions to
+the exact build, so it asks for them again after a rebuild.
+
+To change the icon:
+`swift src/bundle/make-icon.swift picture.png src/bundle/AppIcon.icns`, then
+build again.
+
+## Run from a terminal
+
+    cd src
+    go build -o disk-analyzer .
+    ./disk-analyzer            # your home folder
+    ./disk-analyzer ~/code     # any folder
+    ./disk-analyzer -disk      # the whole startup disk
+
+It scans, opens the page in your browser and keeps running until you press
+Ctrl+C or Quit on the page.
+
+Other flags: `-port 7979`, `-no-open`, `-summary` (print the result in the
+terminal instead of opening a page), `-workers N`.
 
 ## Code
 
-`scan.go` walks the folders, `bulk.go` is the fast macOS directory read,
-`server.go` serves the page and its data, `web/index.html` is the page.
+Everything is in `src/`: `scan.go` walks the folders, `bulk.go` is the fast
+macOS directory read, `server.go` serves the page and its data,
+`web/index.html` is the page, and `bundle/` holds the app's icon and settings.
 
 ## License
 

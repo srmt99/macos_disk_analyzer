@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Storage Analyzer</title>
+<title>Disk Analyzer</title>
 <style>
   :root {
     color-scheme: light;
@@ -228,11 +228,11 @@
 <body>
 <div class="app" id="app">
   <header class="bar">
-    <div class="brand">Storage Analyzer</div>
+    <div class="brand">Disk Analyzer</div>
     <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
     <button class="btn" id="btnRescan" title="Scan the same place again">Rescan</button>
     <button class="btn" id="btnScan">Scan another folder…</button>
-    <button class="btn" id="btnQuit" title="Stop Storage Analyzer">Quit</button>
+    <button class="btn" id="btnQuit" title="Stop Disk Analyzer">Quit</button>
   </header>
 
   <main>
@@ -274,7 +274,7 @@
       <button type="button" class="btn" id="quickHome">Home folder</button>
       <button type="button" class="btn" id="quickDisk">Whole disk</button>
     </div>
-    <p>Whole disk also covers apps and system files. Folders that macOS protects show as “no access” unless your terminal app has Full Disk Access.</p>
+    <p>Whole disk also covers apps and system files. Folders that macOS protects show as “no access” unless Disk Analyzer has Full Disk Access (or your terminal app, if you started it from a terminal).</p>
     <p class="error" id="scanError" role="alert"></p>
     <div class="foot">
       <button type="button" class="btn" id="scanCancel">Cancel</button>
@@ -292,8 +292,8 @@
 
 <div class="gone" id="gone" hidden>
   <div>
-    <h2>Storage Analyzer has quit</h2>
-    <p>You can close this tab. Open Storage Analyzer again for a new scan.</p>
+    <h2>Disk Analyzer has quit</h2>
+    <p>You can close this tab. Open Disk Analyzer again for a new scan.</p>
   </div>
 </div>
 
@@ -441,7 +441,7 @@ function goUp() {
 function setOffline(off) {
   if (off === state.offline || state.quit) return;
   state.offline = off;
-  if (off) toast("Storage Analyzer is no longer running. Open it again, then reload this page.", 0);
+  if (off) toast("Disk Analyzer is no longer running. Open it again, then reload this page.", 0);
   else hideToast();
 }
 

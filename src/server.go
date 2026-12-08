@@ -510,7 +510,7 @@ func (a *app) handleScan(w http.ResponseWriter, r *http.Request, s *Scan, gen in
 }
 
 // appName is how a running copy answers /api/hello.
-const appName = "storage-analyzer"
+const appName = "disk-analyzer"
 
 func (a *app) handleHello(w http.ResponseWriter, r *http.Request) {
 	if !a.hosts[r.Host] {
@@ -681,7 +681,7 @@ func serve(path string, wholeDisk bool, port int, open, asApp bool) error {
 	mux.HandleFunc("/api/hello", a.handleHello)
 
 	url := "http://127.0.0.1:" + strconv.Itoa(port) + "/"
-	fmt.Printf("Storage Analyzer is running at %s\nPress Ctrl+C to stop.\n", url)
+	fmt.Printf("Disk Analyzer is running at %s\nPress Ctrl+C to stop.\n", url)
 	if open {
 		exec.Command("/usr/bin/open", url).Start()
 	}

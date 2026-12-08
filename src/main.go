@@ -57,7 +57,7 @@ func main() {
 	flag.IntVar(&scanWorkers, "workers", 0, "folders read in parallel (default: two per CPU core, at most 32)")
 	noOpen := flag.Bool("no-open", false, "do not open the browser")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: storage-analyzer [flags] [folder]\n\nScans a folder (default: your home folder) and shows what takes up the space.\n\n")
+		fmt.Fprintf(os.Stderr, "usage: disk-analyzer [flags] [folder]\n\nScans a folder (default: your home folder) and shows what takes up the space.\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -82,13 +82,13 @@ func main() {
 	if err := serve(path, *wholeDisk, *port, !*noOpen, asApp); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		if asApp {
-			alert("Storage Analyzer could not start: " + err.Error())
+			alert("Disk Analyzer could not start: " + err.Error())
 		}
 		os.Exit(1)
 	}
 }
 
-// inAppBundle reports whether the program runs as Storage Analyzer.app, that
+// inAppBundle reports whether the program runs as Disk Analyzer.app, that
 // is, was started by double-click rather than from a terminal.
 func inAppBundle() bool {
 	exe, err := os.Executable()
@@ -98,7 +98,7 @@ func inAppBundle() bool {
 // alert shows a message when there is no terminal to print it in.
 func alert(msg string) {
 	msg = strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(msg)
-	exec.Command("/usr/bin/osascript", "-e", `display alert "Storage Analyzer" message "`+msg+`"`).Run()
+	exec.Command("/usr/bin/osascript", "-e", `display alert "Disk Analyzer" message "`+msg+`"`).Run()
 }
 
 func printSummary(sc *Scan) {

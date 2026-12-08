@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Storage Analyzer</string>
+	<string>Disk Analyzer</string>
 	<key>CFBundleDisplayName</key>
-	<string>Storage Analyzer</string>
+	<string>Disk Analyzer</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.storage-analyzer</string>
+	<string>io.github.srmt99.disk-analyzer</string>
 	<key>CFBundleExecutable</key>
-	<string>storage-analyzer</string>
+	<string>disk-analyzer</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
@@ -24,10 +24,10 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Storage Analyzer measures how much space the files on your Desktop take.</string>
+	<string>Disk Analyzer measures how much space the files on your Desktop take.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Storage Analyzer measures how much space the files in Documents take.</string>
+	<string>Disk Analyzer measures how much space the files in Documents take.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Storage Analyzer measures how much space the files in Downloads take.</string>
+	<string>Disk Analyzer measures how much space the files in Downloads take.</string>
 </dict>
 </plist>
