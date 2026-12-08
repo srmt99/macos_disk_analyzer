@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storage Analyzer</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #ffffff;
+    --page: #f9f9f9;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --hairline: #e7e7e7;
+    --border: rgba(11, 11, 11, 0.10);
+    --wash: rgba(11, 11, 11, 0.05);
+    --accent: #257de0;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --series-4: #f2a600;
+    --series-5: #ee7fac;
+    --series-6: #008a17;
+    --series-7: #6a4ce2;
+    --series-8: #ec4647;
+    --other: #a9a9a9;
+    --other-soft: #d2d2d2;
+    --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1: #191919;
+      --page: #0b0b0b;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --hairline: #303030;
+      --border: rgba(255, 255, 255, 0.10);
+      --wash: rgba(255, 255, 255, 0.07);
+      --accent: #338ced;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+      --series-4: #d28e05;
+      --series-5: #e24d8b;
+      --series-6: #0aac23;
+      --series-7: #9887ef;
+      --series-8: #eb6263;
+      --other: #666666;
+      --other-soft: #414141;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text-primary);
+    background: var(--page);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; }
+
+  /* ---- top bar ---- */
+  .bar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 14px; border-bottom: 1px solid var(--hairline); min-width: 0;
+  }
+  .brand { font-weight: 650; white-space: nowrap; }
+  .crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1; overflow: hidden; }
+  .crumbs button {
+    border: 0; background: none; padding: 4px 7px; border-radius: 6px; cursor: pointer;
+    color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    min-width: 28px; max-width: 220px; flex: 0 1 auto;
+  }
+  .crumbs button:hover { background: var(--wash); color: var(--text-primary); }
+  .crumbs button[aria-current] { color: var(--text-primary); font-weight: 600; cursor: default; flex-shrink: 0.2; }
+  .crumbs button[aria-current]:hover { background: none; }
+  .crumbs .sep { color: var(--text-secondary); opacity: 0.6; flex: none; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-1); border-radius: 7px;
+    padding: 5px 11px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: var(--wash); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+
+  /* ---- main ---- */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
+  .chart { position: relative; min-width: 0; min-height: 0; background: var(--surface-1); overflow: hidden; }
+  .chart canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .empty {
+    position: absolute; inset: 0; display: grid; place-items: end center; text-align: center;
+    color: var(--text-secondary); padding: 24px 24px 9%; pointer-events: none;
+  }
+  .tooltip {
+    position: absolute; z-index: 5; pointer-events: none; max-width: 320px;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  }
+  .tip-size { font-weight: 650; font-size: 15px; }
+  .tip-name { overflow-wrap: anywhere; display: flex; gap: 6px; align-items: baseline; }
+  .tip-name i { flex: none; width: 12px; height: 3px; border-radius: 2px; transform: translateY(-3px); }
+  .tip-meta { color: var(--text-secondary); }
+
+  .panel {
+    display: flex; flex-direction: column; min-height: 0; min-width: 0;
+    background: var(--surface-1); border-left: 1px solid var(--hairline);
+  }
+  .focus { padding: 14px 16px 12px; border-bottom: 1px solid var(--hairline); }
+  .focus h1 { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+  .focus .size { font-size: 30px; font-weight: 650; line-height: 1.15; margin-top: 2px; }
+  .focus .meta { color: var(--text-secondary); }
+  .focus .path {
+    margin-top: 6px; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere;
+    user-select: all; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .focus .note { margin-top: 8px; padding: 7px 9px; border-radius: 7px; background: var(--wash); }
+  .focus .note p { margin: 0; }
+  .focus .note p + p { margin-top: 6px; }
+  .focus .acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  .tabs { display: flex; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--hairline); }
+  .tabs button {
+    border: 0; background: none; padding: 6px 8px 8px; cursor: pointer; color: var(--text-secondary);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tabs button[aria-selected="true"] { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
+
+  .list { list-style: none; margin: 0; padding: 4px 6px 12px; overflow: auto; flex: 1; min-height: 0; }
+  .row { display: flex; align-items: stretch; border-radius: 7px; }
+  .row:hover, .row.hot { background: var(--wash); }
+  .row.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
+  .row-main {
+    flex: 1; min-width: 0; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 10px;
+    column-gap: 9px; row-gap: 4px; align-items: center;
+    border: 0; background: none; text-align: left; padding: 7px 4px 7px 10px; cursor: pointer; border-radius: 7px;
+  }
+  .row-main.leaf { cursor: default; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; }
+  .row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-name small { color: var(--text-secondary); margin-left: 6px; font-size: 11px; }
+  .row-size { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row-go { color: var(--text-secondary); text-align: center; }
+  .row-sub { grid-column: 2 / 4; color: var(--text-secondary); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .row-bar { grid-column: 2 / 4; height: 3px; border-radius: 2px; background: var(--wash); overflow: hidden; }
+  .row-bar i { display: block; height: 100%; border-radius: 2px; background: var(--text-secondary); opacity: 0.55; }
+  .row-act {
+    flex: none; width: 34px; border: 0; background: none; cursor: pointer; border-radius: 7px;
+    color: var(--text-secondary); opacity: 0.45; display: grid; place-items: center;
+  }
+  .row:hover .row-act, .row-act:focus-visible { opacity: 1; }
+  .row-act:hover { background: var(--wash); color: var(--text-primary); }
+  .spin {
+    display: inline-block; width: 9px; height: 9px; margin-left: 6px; vertical-align: -1px;
+    border: 1.5px solid var(--text-secondary); border-right-color: transparent; border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .list-empty { padding: 18px 12px; color: var(--text-secondary); }
+
+  /* ---- status bar ---- */
+  .status {
+    display: flex; align-items: center; gap: 14px; padding: 7px 14px;
+    border-top: 1px solid var(--hairline); color: var(--text-secondary); min-width: 0; white-space: nowrap;
+  }
+  .status strong { color: var(--text-primary); font-weight: 600; }
+  .meter { width: 120px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 22%, var(--surface-1)); overflow: hidden; flex: none; }
+  .meter i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .status .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .status .link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
+  .busy { position: relative; width: 90px; height: 4px; border-radius: 2px; background: var(--wash); overflow: hidden; flex: none; }
+  .busy::after {
+    content: ""; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: var(--accent);
+    animation: slide 1.1s ease-in-out infinite alternate;
+  }
+  @keyframes slide { from { transform: translateX(-20%); } to { transform: translateX(170%); } }
+
+  /* ---- dialogs, toast ---- */
+  dialog {
+    border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; width: min(520px, 92vw);
+    background: var(--surface-1); color: var(--text-primary); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+  dialog h2 { margin: 0 0 10px; font-size: 16px; }
+  dialog p { margin: 8px 0; color: var(--text-secondary); }
+  dialog label { display: block; font-weight: 600; margin-bottom: 4px; }
+  dialog input[type="text"] {
+    width: 100%; font: 13px ui-monospace, "SF Mono", Menlo, monospace; padding: 7px 9px;
+    border: 1px solid var(--border); border-radius: 7px; background: var(--page); color: var(--text-primary);
+  }
+  dialog .quick { display: flex; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+  dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  dialog .error { color: var(--critical); min-height: 1.4em; margin: 6px 0 0; }
+  dialog ul.paths {
+    margin: 8px 0 0; padding: 8px 10px; max-height: 44vh; overflow: auto; list-style: none;
+    background: var(--page); border-radius: 8px; font: 12px ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  dialog ul.paths li { overflow-wrap: anywhere; padding: 1px 0; }
+  .toast {
+    position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 20;
+    background: var(--text-primary); color: var(--surface-1); padding: 8px 14px; border-radius: 8px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); max-width: 80vw;
+  }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(300px, 1fr) minmax(0, 1fr); }
+    .panel { border-left: 0; border-top: 1px solid var(--hairline); }
+    .brand { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spin, .busy::after, .row.flash { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="brand">Storage Analyzer</div>
+    <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
+    <button class="btn" id="btnRescan" title="Scan the same place again">Rescan</button>
+    <button class="btn" id="btnScan">Scan another folder…</button>
+  </header>
+
+  <main>
+    <section class="chart" id="chartWrap" aria-label="Chart">
+      <canvas id="chart" role="img" aria-label="Sunburst chart of the folder's contents. The list beside it has the same items."></canvas>
+      <div class="empty" id="empty" hidden></div>
+      <div class="tooltip" id="tip" hidden></div>
+    </section>
+
+    <aside class="panel" aria-label="Folder contents">
+      <div class="focus">
+        <h1 id="fName">&nbsp;</h1>
+        <div class="size" id="fSize">&nbsp;</div>
+        <div class="meta" id="fMeta">&nbsp;</div>
+        <div class="path" id="fPath"></div>
+        <div class="note" id="fNote" hidden></div>
+        <div class="acts">
+          <button class="btn" id="btnReveal">Show in Finder</button>
+          <button class="btn" id="btnCopy">Copy path</button>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tabContents" aria-selected="true">In this folder</button>
+        <button role="tab" id="tabTop" aria-selected="false">Largest files overall</button>
+      </div>
+      <ol class="list" id="list"></ol>
+    </aside>
+  </main>
+
+  <footer class="status" id="status"></footer>
+</div>
+
+<dialog id="scanDialog">
+  <form id="scanForm">
+    <h2>Scan a folder</h2>
+    <label for="scanPath">Folder</label>
+    <input type="text" id="scanPath" spellcheck="false" autocomplete="off" autocapitalize="off">
+    <div class="quick">
+      <button type="button" class="btn" id="quickHome">Home folder</button>
+      <button type="button" class="btn" id="quickDisk">Whole disk</button>
+    </div>
+    <p>Whole disk also covers apps and system files. Folders that macOS protects show as “no access” unless your terminal app has Full Disk Access.</p>
+    <p class="error" id="scanError" role="alert"></p>
+    <div class="foot">
+      <button type="button" class="btn" id="scanCancel">Cancel</button>
+      <button type="submit" class="btn primary">Scan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="errDialog">
+  <h2 id="errTitle">Folders that couldn’t be read</h2>
+  <p>macOS refused access to these, so their contents are missing from the totals. To include them, give your terminal app Full Disk Access (System Settings → Privacy &amp; Security → Full Disk Access), then run the analyzer again. Folders owned by the system or by other users also need <code>sudo</code>.</p>
+  <ul class="paths" id="errPaths"></ul>
+  <div class="foot"><button class="btn" id="errClose">Close</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script id="boot" type="application/json">__BOOT__</script>
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+
+const DEPTH = 5;                                        // rings around the centre
+const RINGS = [0.2, 0.375, 0.545, 0.705, 0.86, 1];      // ring edges, as a share of the radius
+const TINT = [0, 0, 0.18, 0.32, 0.44, 0.54];              // outer rings fade toward the surface
+const GAP = 2;                                          // surface gap between slices, px
+const POLL_MS = 600;
+
+const F_UNREADABLE = 1, F_OTHER = 2, F_DATALESS = 4, F_VOLUME = 8, F_PARTIAL = 16, F_OPAQUE = 32;
+
+// ---------- formatting ----------
+function fmtSize(n) {
+  if (n < 1000) return n + " B";
+  const units = ["kB", "MB", "GB", "TB", "PB"];
+  let i = -1;
+  do { n /= 1000; i++; } while (n >= 999.95 && i < units.length - 1);
+  return (n >= 100 && i < 2 ? n.toFixed(0) : n.toFixed(1)) + " " + units[i];
+}
+const fmtCount = (n) => n.toLocaleString("en-US");
+function fmtShare(part, whole) {
+  if (!(whole > 0)) return "";
+  const p = part / whole * 100;
+  return p >= 10 ? p.toFixed(0) + "%" : p >= 0.1 ? p.toFixed(1) + "%" : "under 0.1%";
+}
+const plural = (n, word) => fmtCount(n) + " " + word + (n === 1 ? "" : "s");
+
+// ---------- nodes ----------
+const keyOf = (n) => n.k === "d" ? "d" + n.i : n.k === "f" ? "f" + n.i + ":" + (n.x || 0) : n.k + n.i;
+function nameOf(n) {
+  if (n.k === "s") return plural(n.c, "small file");
+  if (n.k === "m") return plural(n.c, "smaller item");
+  return n.n;
+}
+function flagNote(f) {
+  if (f & F_UNREADABLE) return "macOS didn’t allow reading this folder, so its size is unknown.";
+  if (f & F_OTHER) return "This is another disk or volume. Scan it on its own to see inside.";
+  if (f & F_DATALESS) return "Stored in the cloud: it isn’t taking space on this disk.";
+  if (f & F_PARTIAL) return "Some items in here couldn’t be read, so the real size is a little larger.";
+  return "";
+}
+function flagTag(f) {
+  if (f & F_OPAQUE) return f & F_VOLUME ? "managed by macOS" : "";
+  if (f & F_UNREADABLE) return "no access";
+  if (f & F_OTHER) return "other disk";
+  if (f & F_DATALESS) return "in the cloud";
+  return "";
+}
+
+// ---------- talking to the analyzer ----------
+async function api(path, body) {
+  const opt = { headers: { "X-Token": TOKEN } };
+  if (body !== undefined) {
+    opt.method = "POST";
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opt);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || "The analyzer answered with an error (" + res.status + ").");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+const state = {
+  gen: 0,
+  viewId: 0,
+  view: null,      // the last answer for the folder on screen
+  tab: "contents",
+  top: null,       // largest files, when that tab is open
+  hover: null,     // key of the slice or row under the pointer
+  flash: null,     // key of a row to point out after the next render
+  offline: false,
+};
+
+let loadSeq = 0, pollTimer = 0;
+
+// start shows a scan from its top. The page is served with its first screen
+// of data (boot); after that the data comes from the analyzer.
+async function start(boot) {
+  const st = boot ? boot.status : await api("/api/status");
+  state.gen = st.gen;
+  state.view = null;
+  state.top = null;
+  resetChart();
+  if (boot) { loadSeq++; clearTimeout(pollTimer); show(boot, st.root); }
+  else await load(st.root);
+}
+
+async function load(id) {
+  const seq = ++loadSeq;
+  clearTimeout(pollTimer);
+  let v;
+  try {
+    const calls = [api(`/api/view?gen=${state.gen}&id=${id}&depth=${DEPTH}`)];
+    if (state.tab === "top") calls.push(api(`/api/top?gen=${state.gen}`));
+    const [view, top] = await Promise.all(calls);
+    if (seq !== loadSeq) return;
+    v = view;
+    if (top) state.top = top.files;
+  } catch (err) {
+    if (seq !== loadSeq) return;
+    if (err.status === 409) return start();          // another scan replaced this one
+    if (err.status === 404) return load(state.view ? state.view.status.root : 0);
+    setOffline(true);
+    pollTimer = setTimeout(() => load(id), 2500);
+    return;
+  }
+  show(v, id);
+}
+
+function show(v, id) {
+  setOffline(false);
+  const navigated = !state.view || id !== state.viewId;
+  state.viewId = id;
+  state.view = v;
+  render(navigated);
+  if (v.status.scanning) pollTimer = setTimeout(() => load(state.viewId), POLL_MS);
+}
+
+function go(id, flashKey) {
+  state.flash = flashKey || null;
+  if (id === state.viewId && state.view) { pointOut(); return; }
+  hideTip();
+  load(id);
+}
+function goUp() {
+  const c = state.view && state.view.crumbs;
+  if (c && c.length > 1) go(c[c.length - 2].i);
+}
+
+function setOffline(off) {
+  if (off === state.offline) return;
+  state.offline = off;
+  if (off) toast("Lost contact with the analyzer. If you stopped it, run it again and reload this page.", 0);
+  else hideToast();
+}
+
+// ---------- page chrome ----------
+function render(navigated) {
+  const v = state.view;
+  document.title = nameOf(v.node) + " — " + fmtSize(v.node.s);
+  assignSlots(v.node);   // before the list, whose swatches use the same colours as the chart
+  renderCrumbs(v);
+  renderFocus(v);
+  if (navigated) { rows.clear(); $("list").replaceChildren(); $("list").scrollTop = 0; }
+  renderList();
+  renderStatus(v.status);
+  setChart(v.node, navigated);
+  pointOut();
+}
+
+function renderCrumbs(v) {
+  const nav = $("crumbs");
+  const els = [];
+  let crumbs = v.crumbs.map((c, idx) => ({ ...c, last: idx === v.crumbs.length - 1 }));
+  if (crumbs.length > 6) crumbs = [crumbs[0], null, ...crumbs.slice(-4)];
+  crumbs.forEach((c, idx) => {
+    if (idx) {
+      const sep = document.createElement("span");
+      sep.className = "sep"; sep.textContent = "›";
+      els.push(sep);
+    }
+    if (!c) {
+      const dots = document.createElement("span");
+      dots.className = "sep"; dots.textContent = "…";
+      els.push(dots);
+      return;
+    }
+    const b = document.createElement("button");
+    b.textContent = c.n;
+    b.title = c.n;
+    if (c.last) b.setAttribute("aria-current", "page");
+    else b.addEventListener("click", () => go(c.i));
+    els.push(b);
+  });
+  nav.replaceChildren(...els);
+}
+
+function renderFocus(v) {
+  const n = v.node;
+  $("fName").textContent = n.n;
+  $("fSize").textContent = fmtSize(n.s);
+  $("fMeta").replaceChildren(document.createTextNode((n.f || 0) & F_OPAQUE ? "shown as one block" : plural(n.c || 0, "file")));
+  if (n.p) {
+    const sp = document.createElement("span");
+    sp.className = "spin"; sp.title = "Still scanning";
+    $("fMeta").append(" · still scanning", sp);
+  }
+  $("fPath").textContent = v.path;
+  const notes = [v.note || flagNote(n.f || 0)];
+  if (n.h > 0) notes.push("Plus " + fmtSize(n.h) + " of copies that take no extra space: they share it with an identical file (a clone or hard link) that is counted where the scan met it first.");
+  const text = notes.filter(Boolean);
+  $("fNote").hidden = !text.length;
+  $("fNote").replaceChildren(...text.map((t) => { const p = document.createElement("p"); p.textContent = t; return p; }));
+  $("btnReveal").disabled = $("btnCopy").disabled = !v.path;
+}
+
+const ICON_FINDER = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/><path d="M9.5 8.5H12M10.75 7.25v2.5" transform="rotate(45 10.75 8.5)"/></svg>';
+
+const rows = new Map();   // key -> <li>, so rows keep their place, hover and focus between updates
+
+function makeRow(n, key) {
+  const li = document.createElement("li");
+  li.className = "row";
+  const main = document.createElement("button");
+  main.className = "row-main";
+  const sw = document.createElement("span"); sw.className = "swatch";
+  const name = document.createElement("span"); name.className = "row-name";
+  const size = document.createElement("span"); size.className = "row-size";
+  const goEl = document.createElement("span"); goEl.className = "row-go";
+  const bar = document.createElement("span"); bar.className = "row-bar";
+  bar.append(document.createElement("i"));
+  main.append(sw, name, size, goEl, bar);
+
+  const act = document.createElement("button");
+  act.className = "row-act";
+  act.innerHTML = ICON_FINDER;
+  li.append(main, act);
+  li._parts = { main, sw, name, size, goEl, bar: bar.firstChild, act };
+
+  li.addEventListener("pointerenter", () => setHover(key));
+  li.addEventListener("pointerleave", () => setHover(null));
+  main.addEventListener("focus", () => setHover(key));
+  main.addEventListener("blur", () => setHover(null));
+  main.addEventListener("click", () => { const cur = li._node; if (cur.k === "d") go(cur.i); });
+  act.addEventListener("click", () => reveal(li._node));
+  return li;
+}
+
+function updateRow(li, n, total) {
+  const p = li._parts;
+  li._node = n;
+  const label = nameOf(n);
+  p.name.textContent = label;
+  const tag = n.k === "d" ? flagTag(n.f || 0) : "";
+  if (tag) { const s = document.createElement("small"); s.textContent = tag; p.name.append(s); }
+  p.name.title = label;
+  p.size.textContent = fmtSize(n.s);
+  if (n.p) { const sp = document.createElement("span"); sp.className = "spin"; sp.title = "Still scanning"; p.size.append(sp); }
+  p.goEl.textContent = n.k === "d" ? "›" : "";
+  p.main.classList.toggle("leaf", n.k !== "d");
+  p.bar.style.width = Math.max(0.5, Math.min(100, n.s / total * 100)) + "%";
+  p.sw.style.background = rgbStr(swatchColor(n));
+  const what = n.k === "d" || n.k === "f" ? label : "this folder";
+  p.act.title = "Show in Finder";
+  p.act.setAttribute("aria-label", "Show " + what + " in Finder");
+  const share = fmtShare(n.s, total);
+  p.main.setAttribute("aria-label", label + ", " + fmtSize(n.s) + (share ? ", " + share + " of this folder" : "") + (n.k === "d" ? ". Open." : ""));
+}
+
+function renderList() {
+  const list = $("list");
+  if (state.tab === "top") return renderTop(list);
+  const v = state.view;
+  const total = Math.max(v.node.s, 1);
+  if (!v.list || !v.list.length) {
+    rows.clear();
+    const li = document.createElement("li");
+    li.className = "list-empty";
+    li.textContent = v.node.p ? "Scanning…" : (v.node.f || 0) & F_OPAQUE ? "Nothing to list here." : (flagNote(v.node.f || 0) || "This folder is empty.");
+    list.replaceChildren(li);
+    return;
+  }
+  if (list.firstChild && !list.firstChild._node) list.replaceChildren();   // drop a placeholder
+  const seen = new Set();
+  let prev = null;
+  for (const n of v.list) {
+    const key = keyOf(n);
+    seen.add(key);
+    let li = rows.get(key);
+    if (!li) { li = makeRow(n, key); rows.set(key, li); }
+    updateRow(li, n, total);
+    const want = prev ? prev.nextSibling : list.firstChild;
+    if (li !== want) list.insertBefore(li, want);
+    prev = li;
+  }
+  for (const [key, li] of rows) if (!seen.has(key)) { li.remove(); rows.delete(key); }
+}
+
+function renderTop(list) {
+  rows.clear();
+  const files = state.top;
+  if (!files) { const li = document.createElement("li"); li.className = "list-empty"; li.textContent = "Loading…"; list.replaceChildren(li); return; }
+  if (!files.length) { const li = document.createElement("li"); li.className = "list-empty"; li.textContent = "No large files found yet."; list.replaceChildren(li); return; }
+  const max = files[0].s || 1;
+  const els = files.map((f) => {
+    const node = { k: "f", i: f.i, x: f.x || 0, n: f.n, s: f.s };
+    const li = document.createElement("li");
+    li.className = "row";
+    const main = document.createElement("button");
+    main.className = "row-main";
+    main.title = "Go to the folder this file is in";
+    const sw = document.createElement("span");
+    const name = document.createElement("span"); name.className = "row-name"; name.textContent = f.n; name.title = f.n;
+    const size = document.createElement("span"); size.className = "row-size"; size.textContent = fmtSize(f.s);
+    const goEl = document.createElement("span"); goEl.className = "row-go"; goEl.textContent = "›";
+    const sub = document.createElement("span"); sub.className = "row-sub";
+    const bdo = document.createElement("bdo"); bdo.dir = "ltr"; bdo.textContent = f.dir; sub.append(bdo); sub.title = f.dir;
+    const bar = document.createElement("span"); bar.className = "row-bar";
+    const fill = document.createElement("i"); fill.style.width = Math.max(0.5, f.s / max * 100) + "%"; bar.append(fill);
+    main.append(sw, name, size, goEl, sub, bar);
+    main.addEventListener("click", () => { setTab("contents"); go(f.i, keyOf(node)); });
+    const act = document.createElement("button");
+    act.className = "row-act"; act.innerHTML = ICON_FINDER; act.title = "Show in Finder";
+    act.setAttribute("aria-label", "Show " + f.n + " in Finder");
+    act.addEventListener("click", () => reveal(node));
+    li.append(main, act);
+    return li;
+  });
+  list.replaceChildren(...els);
+}
+
+function setTab(tab) {
+  if (tab === state.tab) return;
+  state.tab = tab;
+  $("tabContents").setAttribute("aria-selected", tab === "contents");
+  $("tabTop").setAttribute("aria-selected", tab === "top");
+  rows.clear();
+  $("list").replaceChildren();
+  $("list").scrollTop = 0;
+  if (tab === "top") {
+    renderList();
+    api(`/api/top?gen=${state.gen}`).then((t) => { state.top = t.files; if (state.tab === "top") renderList(); }).catch(() => {});
+  } else if (state.view) renderList();
+}
+
+// pointOut scrolls to the row the user just asked about and flashes it.
+function pointOut() {
+  if (!state.flash || state.tab !== "contents") return;
+  const li = rows.get(state.flash);
+  state.flash = null;
+  if (!li) return;
+  li.scrollIntoView({ block: "nearest" });
+  li.classList.remove("flash");
+  void li.offsetWidth;
+  li.classList.add("flash");
+}
+
+function renderStatus(st) {
+  const el = $("status");
+  const parts = [];
+  const span = (text, cls) => { const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; return s; };
+
+  if (st.disk && st.disk.total > 0) {
+    const used = st.disk.total - st.disk.free;
+    const meter = document.createElement("span");
+    meter.className = "meter";
+    meter.title = "How full the disk is";
+    const fill = document.createElement("i");
+    fill.style.width = (used / st.disk.total * 100).toFixed(1) + "%";
+    meter.append(fill);
+    const txt = document.createElement("span");
+    const b = document.createElement("strong"); b.textContent = fmtSize(st.disk.free) + " free";
+    txt.append("Disk: ", b, " of " + fmtSize(st.disk.total));
+    parts.push(meter, txt);
+  }
+  if (st.scanning) {
+    const busy = document.createElement("span"); busy.className = "busy";
+    const txt = document.createElement("span");
+    const b = document.createElement("strong"); b.textContent = "Scanning… ";
+    txt.append(b, fmtCount(st.files) + " files, " + fmtSize(st.size) + " so far");
+    parts.push(busy, txt, span(st.current || "", "grow"));
+  } else {
+    parts.push(span("Scanned " + fmtSize(st.size) + " in " + fmtCount(st.files) + " files (" + st.elapsed.toFixed(1) + " s)", "grow"));
+  }
+  if (st.errors > 0) {
+    const b = document.createElement("button");
+    b.className = "link";
+    b.textContent = plural(st.errors, "folder") + " couldn’t be read";
+    b.addEventListener("click", showErrors);
+    parts.push(b);
+  }
+  el.replaceChildren(...parts);
+}
+
+async function showErrors() {
+  try {
+    const e = await api("/api/errors");
+    $("errTitle").textContent = plural(e.count, "folder") + " couldn’t be read";
+    const items = e.paths.map((p) => { const li = document.createElement("li"); li.textContent = p; return li; });
+    if (e.count > e.paths.length) { const li = document.createElement("li"); li.textContent = "…and " + fmtCount(e.count - e.paths.length) + " more"; items.push(li); }
+    $("errPaths").replaceChildren(...items);
+    $("errDialog").showModal();
+  } catch (err) { toast(err.message); }
+}
+
+let toastTimer = 0;
+function toast(msg, ms = 3200) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(hideToast, ms);
+}
+function hideToast() { $("toast").hidden = true; }
+
+async function reveal(n) {
+  try { await api("/api/reveal", { gen: state.gen, k: n.k, i: n.i, x: n.x || 0 }); }
+  catch (err) { toast("Couldn’t show it in Finder: " + err.message); }
+}
+
+// ---------- chart: colours ----------
+let theme = null;
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const rgb = (name) => {
+    const hex = cs.getPropertyValue(name).trim().replace("#", "");
+    return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  };
+  theme = {
+    series: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => rgb("--series-" + i)),
+    other: rgb("--other"), soft: rgb("--other-soft"),
+    surface: rgb("--surface-1"), page: rgb("--page"),
+    ink: rgb("--text-primary"), ink2: rgb("--text-secondary"),
+  };
+}
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const rgbStr = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+function luminance(c) {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+}
+
+// Each of the eight largest items in the folder on screen takes one palette
+// colour, in order; everything inside an item wears a tint of its colour, and
+// the rest is gray. While a folder is still being scanned sizes keep moving,
+// so an item keeps the colour it has; the final order is applied once, when
+// the folder is complete.
+let slots = new Map(), slotsFor = null, slotsFinal = false;
+function assignSlots(root) {
+  const rootKey = keyOf(root);
+  if (slotsFor !== rootKey) { slots = new Map(); slotsFor = rootKey; slotsFinal = false; }
+  if (slotsFinal) return;
+  const top = (root.ch || []).filter((c) => c.k === "d" || c.k === "f").slice(0, 8).map(keyOf);
+  if (!root.p) {
+    slots = new Map(top.map((k, i) => [k, i]));
+    slotsFinal = true;
+    return;
+  }
+  const keep = new Set(top);
+  for (const k of [...slots.keys()]) if (!keep.has(k)) slots.delete(k);
+  const used = new Set(slots.values());
+  const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => !used.has(i));
+  for (const k of top) if (!slots.has(k)) slots.set(k, free.shift());
+}
+function baseColor(n, topKey) {
+  if (n.k === "m" || n.k === "s") return theme.soft;
+  const slot = slots.get(topKey);
+  return slot === undefined ? theme.other : theme.series[slot];
+}
+function swatchColor(n) { return baseColor(n, keyOf(n)); }
+
+// ---------- chart: layout and drawing ----------
+const canvas = $("chart"), ctx = canvas.getContext("2d");
+let geom = { size: 0, cx: 0, cy: 0, R: 1 };
+let arcs = [];             // slices of the folder on screen, centre first
+let shown = new Map();     // key -> geometry and colour as currently drawn
+let raf = 0;
+
+function resetChart() { arcs = []; shown = new Map(); slotsFor = null; }
+
+function layout(root) {
+  const out = [{ key: keyOf(root), node: root, depth: 0, a0: 0, a1: TAU, r0: 0, r1: RINGS[0], top: null, idx: 0 }];
+  const walk = (node, depth, a0, a1, topKey) => {
+    const kids = node.ch;
+    if (!kids || depth > DEPTH) return;
+    let sum = 0;
+    for (const c of kids) sum += c.s;
+    const whole = Math.max(node.s, sum);   // sizes still move while scanning
+    if (!(whole > 0)) return;
+    let a = a0;
+    kids.forEach((c, idx) => {
+      const span = (a1 - a0) * c.s / whole;
+      const key = keyOf(c);
+      const top = depth === 1 ? key : topKey;
+      out.push({ key, node: c, depth, a0: a, a1: a + span, r0: RINGS[depth - 1], r1: RINGS[depth], top, idx });
+      if (c.k === "d") walk(c, depth + 1, a, a + span, top);
+      a += span;
+    });
+  };
+  walk(root, 1, 0, TAU, null);
+  // A folder with only a level or two inside would leave most of the area
+  // empty, so its rings are drawn larger.
+  let deepest = 1;
+  for (const a of out) if (a.depth > deepest) deepest = a.depth;
+  const k = Math.min(1 / RINGS[deepest], 1.5);
+  for (const a of out) { a.r0 *= k; a.r1 = Math.min(1, a.r1 * k); }
+  return out;
+}
+
+function colorOf(a) {
+  if (a.depth === 0) return theme.page;
+  let t = TINT[a.depth];
+  if (a.depth > 1 && a.idx % 2) t += 0.07;   // neighbours inside one parent differ a little
+  return mix(baseColor(a.node, a.top), theme.surface, t);
+}
+
+function setChart(root, navigated) {
+  const first = shown.size === 0;
+  const next = layout(root);
+  for (const a of next) {
+    a.c = colorOf(a);
+    const from = shown.get(a.key);
+    // New slices grow out of the ring's inner edge.
+    a.from = from || { a0: a.a0, a1: a.a1, r0: a.r0, r1: first ? a.r1 : a.r0, c: a.c, alpha: 0 };
+  }
+  arcs = next;
+  $("empty").hidden = root.s > 0 || root.p;
+  if (!$("empty").hidden) $("empty").textContent = flagNote(root.f || 0) || "Nothing in here takes up space.";
+  if ((root.f || 0) & F_OPAQUE) { $("empty").hidden = false; $("empty").textContent = "Shown as one block: there is nothing inside to list."; }
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  animate(still ? 0 : navigated ? 520 : 450, navigated);
+}
+
+function animate(ms, navigated) {
+  cancelAnimationFrame(raf);
+  const t0 = performance.now();
+  const frame = (now) => {
+    const t = ms ? Math.min(1, (now - t0) / ms) : 1;
+    const e = navigated
+      ? (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+      : 1 - Math.pow(1 - t, 3);
+    const next = new Map();
+    for (const a of arcs) {
+      const f = a.from;
+      a.cur = {
+        a0: f.a0 + (a.a0 - f.a0) * e, a1: f.a1 + (a.a1 - f.a1) * e,
+        r0: f.r0 + (a.r0 - f.r0) * e, r1: f.r1 + (a.r1 - f.r1) * e,
+        c: mix(f.c, a.c, e), alpha: f.alpha + (1 - f.alpha) * e,
+      };
+      next.set(a.key, a.cur);
+    }
+    shown = next;
+    if (t < 1) raf = requestAnimationFrame(frame);
+    draw();
+  };
+  raf = requestAnimationFrame(frame);
+}
+
+function resize() {
+  const box = $("chartWrap").getBoundingClientRect();
+  const size = Math.max(200, Math.floor(Math.min(box.width, box.height)));
+  if (size === geom.size) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = canvas.style.height = size + "px";
+  canvas.width = canvas.height = Math.round(size * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  geom = { size, cx: size / 2, cy: size / 2, R: size / 2 - 10 };
+  draw();
+}
+
+function draw() {
+  if (!theme) return;
+  const { size, cx, cy, R } = geom;
+  ctx.clearRect(0, 0, size, size);
+  for (const a of arcs) {
+    const s = a.cur;
+    if (!s) continue;
+    const r0 = s.r0 * R, r1 = s.r1 * R, span = s.a1 - s.a0;
+    // Each slice is drawn a little inside its own outline, which leaves the gaps.
+    const ro = r1 - GAP / 2, ri = r0 < 1 ? 0 : r0 + GAP / 2;
+    if (ro - ri < 0.5 || span <= 0) continue;
+    // The slice under the pointer lifts away from the surface.
+    const c = a.key === state.hover && a.depth > 0 ? mix(s.c, theme.ink, 0.2) : s.c;
+    ctx.globalAlpha = s.alpha;
+    ctx.fillStyle = rgbStr(c);
+    ctx.beginPath();
+    const s0 = s.a0 - Math.PI / 2, s1 = s.a1 - Math.PI / 2;
+    if (span >= TAU - 1e-4) {
+      ctx.arc(cx, cy, ro, 0, TAU);
+      if (ri > 0) ctx.arc(cx, cy, ri, TAU, 0, true);
+    } else if (ri === 0) {
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, ro, s0, s1);
+      ctx.closePath();
+    } else {
+      const g = Math.min(GAP, span * (r0 + r1) / 2 * 0.3);
+      ctx.arc(cx, cy, ro, s0 + g / 2 / ro, s1 - g / 2 / ro);
+      ctx.arc(cx, cy, ri, s1 - g / 2 / ri, s0 + g / 2 / ri, true);
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+  }
+  ctx.globalAlpha = 1;
+  for (const a of arcs) if (a.depth === 1 || a.depth === 2) drawLabel(a);
+  drawCenter();
+}
+
+function fitText(text, room) {
+  if (ctx.measureText(text).width <= room) return text;
+  let lo = 0, hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(text.slice(0, mid) + "…").width <= room) lo = mid; else hi = mid - 1;
+  }
+  return lo >= 3 ? text.slice(0, lo) + "…" : "";
+}
+
+// A name is written on a slice only where it fits: along the ring when the
+// slice is wide, along the radius when it is narrow but the ring is thick.
+function drawLabel(a) {
+  const s = a.cur;
+  if (!s || s.alpha < 0.98) return;
+  const { cx, cy, R } = geom;
+  const r0 = s.r0 * R, r1 = s.r1 * R, span = s.a1 - s.a0;
+  const mid = (r0 + r1) / 2, thick = r1 - r0;
+  if (thick < 22 || span <= 0) return;
+  ctx.font = "500 12px system-ui, -apple-system, sans-serif";
+
+  const half = (r1 - 11) * (r1 - 11) - mid * mid;
+  let along = half > 0 ? 2 * Math.sqrt(half) : 0;
+  if (span < Math.PI) along = Math.min(along, 2 * (mid - 8) * Math.sin(span / 2) - 12);
+  const across = span * (r0 + 8) >= 17 ? thick - 14 : 0;
+  const room = Math.max(along, across);
+  if (room < 34) return;
+  const text = fitText(nameOf(a.node), room);
+  if (!text) return;
+
+  const ang = (s.a0 + s.a1) / 2 - Math.PI / 2;
+  ctx.save();
+  ctx.translate(cx + mid * Math.cos(ang), cy + mid * Math.sin(ang));
+  if (along >= across) ctx.rotate(Math.sin(ang) > 0 ? ang - Math.PI / 2 : ang + Math.PI / 2);
+  else ctx.rotate(Math.cos(ang) < 0 ? ang + Math.PI : ang);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = luminance(s.c) > 0.38 ? "#0b0b0b" : "#ffffff";
+  ctx.fillText(text, 0, 0.5);
+  ctx.restore();
+}
+
+function drawCenter() {
+  const v = state.view;
+  const a = arcs[0];
+  if (!v || !a || !a.cur || a.cur.alpha < 0.98 || a.cur.a1 - a.cur.a0 < TAU - 0.01) return;
+  const { cx, cy, R } = geom;
+  const r = a.cur.r1 * R, room = r * 1.7;
+  const hot = state.hover === a.key && v.crumbs.length > 1;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = rgbStr(theme.ink);
+  ctx.font = "600 " + Math.max(11, Math.min(14, r * 0.16)) + "px system-ui, -apple-system, sans-serif";
+  ctx.fillText(fitText(v.node.n, room) || "…", cx, cy - r * 0.34);
+  ctx.font = "650 " + Math.max(15, Math.min(26, r * 0.3)) + "px system-ui, -apple-system, sans-serif";
+  ctx.fillText(fmtSize(v.node.s), cx, cy);
+  ctx.fillStyle = rgbStr(hot ? theme.ink : theme.ink2);
+  ctx.font = "500 " + Math.max(10, Math.min(12, r * 0.14)) + "px system-ui, -apple-system, sans-serif";
+  const sub = v.crumbs.length > 1 ? "↑ back to " + v.crumbs[v.crumbs.length - 2].n : v.node.p ? "scanning…" : plural(v.node.c || 0, "file");
+  ctx.fillText(fitText(sub, room * 0.92), cx, cy + r * 0.36);
+}
+
+// ---------- chart: pointer ----------
+function arcAt(ev) {
+  const box = canvas.getBoundingClientRect();
+  const dx = ev.clientX - box.left - geom.cx, dy = ev.clientY - box.top - geom.cy;
+  const r = Math.hypot(dx, dy) / geom.R;
+  if (r > 1) return null;
+  let ang = Math.atan2(dy, dx) + Math.PI / 2;
+  if (ang < 0) ang += TAU;
+  for (const a of arcs) {
+    const s = a.cur;
+    if (s && r >= s.r0 && r < s.r1 && ang >= s.a0 && ang < s.a1) return a;
+  }
+  return null;
+}
+
+function setHover(key) {
+  if (key === state.hover) return;
+  state.hover = key;
+  for (const [k, li] of rows) li.classList.toggle("hot", k === hotRow);
+  draw();
+}
+let hotRow = null;
+
+function showTip(a, ev) {
+  const tip = $("tip"), v = state.view, n = a.node;
+  const size = document.createElement("div"); size.className = "tip-size";
+  const name = document.createElement("div"); name.className = "tip-name";
+  const meta = document.createElement("div"); meta.className = "tip-meta";
+  if (a.depth === 0) {
+    if (v.crumbs.length < 2) return hideTip();
+    size.textContent = "Back to " + v.crumbs[v.crumbs.length - 2].n;
+    tip.replaceChildren(size);
+  } else {
+    size.textContent = fmtSize(n.s);
+    const key = document.createElement("i"); key.style.background = rgbStr(a.cur.c);
+    name.append(key, nameOf(n));
+    const bits = [fmtShare(n.s, v.node.s) + " of " + v.node.n];
+    if (n.k === "d" && !((n.f || 0) & F_OPAQUE)) bits.push(plural(n.c || 0, "file"));
+    if (n.k === "d" && n.p) bits.push("still scanning");
+    if (n.k === "d" && n.h > n.s * 0.05) bits.push("plus " + fmtSize(n.h) + " of shared copies");
+    const tag = n.k === "d" ? flagTag(n.f || 0) : "";
+    if (tag) bits.push(tag);
+    meta.textContent = bits.join(" · ");
+    tip.replaceChildren(size, name, meta);
+  }
+  tip.hidden = false;
+  const wrap = $("chartWrap").getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX - wrap.left + 14, y = ev.clientY - wrap.top + 16;
+  if (x + w > wrap.width - 6) x = ev.clientX - wrap.left - w - 12;
+  if (y + h > wrap.height - 6) y = ev.clientY - wrap.top - h - 12;
+  tip.style.left = Math.max(6, x) + "px";
+  tip.style.top = Math.max(6, y) + "px";
+}
+function hideTip() { $("tip").hidden = true; }
+
+canvas.addEventListener("pointermove", (ev) => {
+  const a = arcAt(ev);
+  const clickable = a && (a.depth > 0 || (state.view && state.view.crumbs.length > 1));
+  canvas.style.cursor = clickable ? "pointer" : "default";
+  hotRow = a && a.depth > 0 ? a.top : null;
+  setHover(a ? a.key : null);
+  for (const [k, li] of rows) li.classList.toggle("hot", k === hotRow);
+  if (a) showTip(a, ev); else hideTip();
+});
+canvas.addEventListener("pointerleave", () => { hotRow = null; setHover(null); hideTip(); });
+canvas.addEventListener("click", (ev) => {
+  const a = arcAt(ev);
+  if (!a) return;
+  if (a.depth === 0) return goUp();
+  const n = a.node;
+  if (n.k === "d") go(n.i);
+  else { setTab("contents"); go(n.i, a.key); }   // a file: open its folder and point at it
+});
+
+// ---------- wiring ----------
+$("btnRescan").addEventListener("click", async () => {
+  const st = state.view && state.view.status;
+  if (!st) return;
+  try { await api("/api/scan", { path: st.path, wholeDisk: st.wholeDisk }); await start(); }
+  catch (err) { toast(err.message); }
+});
+$("btnScan").addEventListener("click", () => {
+  const st = state.view && state.view.status;
+  $("scanPath").value = st && !st.wholeDisk ? st.path : (st ? st.home : "");
+  $("scanError").textContent = "";
+  $("scanDialog").showModal();
+  $("scanPath").select();
+});
+async function scanNow(body) {
+  try {
+    await api("/api/scan", body);
+    $("scanDialog").close();
+    await start();
+  } catch (err) { $("scanError").textContent = err.message; }
+}
+$("scanForm").addEventListener("submit", (ev) => { ev.preventDefault(); scanNow({ path: $("scanPath").value }); });
+$("scanCancel").addEventListener("click", () => $("scanDialog").close());
+$("quickHome").addEventListener("click", () => scanNow({ path: "~" }));
+$("quickDisk").addEventListener("click", () => scanNow({ wholeDisk: true }));
+$("errClose").addEventListener("click", () => $("errDialog").close());
+
+$("btnReveal").addEventListener("click", () => { if (state.view) reveal(state.view.node); });
+$("btnCopy").addEventListener("click", async () => {
+  if (!state.view) return;
+  try { await navigator.clipboard.writeText(state.view.path); toast("Path copied"); }
+  catch { toast("Couldn’t copy. Select the path above and copy it by hand."); }
+});
+$("tabContents").addEventListener("click", () => setTab("contents"));
+$("tabTop").addEventListener("click", () => setTab("top"));
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.defaultPrevented || document.querySelector("dialog[open]")) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+  if (ev.key === "Backspace" || ev.key === "Escape" || (ev.altKey && ev.key === "ArrowUp")) { ev.preventDefault(); goUp(); }
+});
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  readTheme();
+  for (const a of arcs) { a.c = colorOf(a); if (a.cur) a.cur.c = a.c; }
+  if (state.view) renderList();
+  draw();
+});
+new ResizeObserver(resize).observe($("chartWrap"));
+
+readTheme();
+resize();
+let boot = null;
+try { boot = JSON.parse($("boot").textContent); } catch { /* fall back to asking */ }
+start(boot && boot.node ? boot : null).catch((err) => toast(err.message, 0));
+</script>
+</body>
+</html>
