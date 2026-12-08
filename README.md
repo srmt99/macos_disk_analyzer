@@ -66,3 +66,7 @@ terminal instead of opening a page), `-workers N`.
 
 `scan.go` walks the folders, `bulk.go` is the fast macOS directory read,
 `server.go` serves the page and its data, `web/index.html` is the page.
+
+## License
+
+MIT. Use it, change it, share it; see [LICENSE](LICENSE).
