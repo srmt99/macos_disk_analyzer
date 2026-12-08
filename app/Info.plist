@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Storage Analyzer</string>
+	<key>CFBundleDisplayName</key>
+	<string>Storage Analyzer</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.storage-analyzer</string>
+	<key>CFBundleExecutable</key>
+	<string>storage-analyzer</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<!-- The page in the browser is the whole interface: no Dock icon, no menu bar. -->
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Storage Analyzer measures how much space the files on your Desktop take.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Storage Analyzer measures how much space the files in Documents take.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Storage Analyzer measures how much space the files in Downloads take.</string>
+</dict>
+</plist>

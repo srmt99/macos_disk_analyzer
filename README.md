@@ -8,14 +8,32 @@ macOS only. Needs Go and the Xcode command line tools.
 
     go build -o storage-analyzer .
 
-## Run
+## The app
+
+    ./build-app.sh
+
+makes `Storage Analyzer.app` in this folder. Double-click it (or drag it to
+Applications first): it scans your home folder and opens the page in your
+browser. There is no window and no Dock icon; the page is the app. It stops
+when you press Quit on the page, or a minute after you close its tab.
+Opening it again while it runs just shows the page again.
+
+The first time, macOS asks whether it may read Desktop, Documents and
+Downloads. For complete numbers give it Full Disk Access instead (System
+Settings, Privacy & Security, Full Disk Access). macOS ties these permissions
+to the exact build, so it asks again after you rebuild the app.
+
+To change the icon: `swift app/make-icon.swift picture.png app/AppIcon.icns`,
+then build the app again.
+
+## Run from a terminal
 
     ./storage-analyzer            # your home folder
     ./storage-analyzer ~/code     # any folder
     ./storage-analyzer -disk      # the whole startup disk
 
 It scans, opens the page in your browser and keeps running until you press
-Ctrl+C. The page is only reachable from this Mac.
+Ctrl+C or Quit on the page. The page is only reachable from this Mac.
 
 Other flags: `-port 7979`, `-no-open`, `-summary` (print the result in the
 terminal instead of opening a page), `-workers N`.

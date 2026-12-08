@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -29,6 +30,9 @@ type app struct {
 	token string
 	hosts map[string]bool
 	home  string
+
+	pageMu sync.Mutex
+	pages  map[string]time.Time // open pages -> when each last reported in
 }
 
 func (a *app) current() (*Scan, int) {
@@ -505,9 +509,121 @@ func (a *app) handleScan(w http.ResponseWriter, r *http.Request, s *Scan, gen in
 	writeJSON(w, 200, a.status(s, gen))
 }
 
-func serve(path string, wholeDisk bool, port int, open bool) error {
+// appName is how a running copy answers /api/hello.
+const appName = "storage-analyzer"
+
+func (a *app) handleHello(w http.ResponseWriter, r *http.Request) {
+	if !a.hosts[r.Host] {
+		http.NotFound(w, r)
+		return
+	}
+	writeJSON(w, 200, map[string]string{"app": appName})
+}
+
+// portTries is how many ports, counting up from the chosen one, are tried
+// when it is taken.
+const portTries = 20
+
+// runningCopy returns the page address of a copy of this program already
+// serving on port or one of the ports after it, or "".
+func runningCopy(port int) string {
+	client := http.Client{Timeout: 500 * time.Millisecond}
+	for p := port; p < port+portTries; p++ {
+		url := "http://127.0.0.1:" + strconv.Itoa(p) + "/"
+		res, err := client.Get(url + "api/hello")
+		if err != nil {
+			continue
+		}
+		var hello struct {
+			App string `json:"app"`
+		}
+		err = json.NewDecoder(io.LimitReader(res.Body, 1024)).Decode(&hello)
+		res.Body.Close()
+		if err == nil && hello.App == appName {
+			return url
+		}
+	}
+	return ""
+}
+
+// handleAlive is a page reporting that it is still open.
+func (a *app) handleAlive(w http.ResponseWriter, r *http.Request, s *Scan, gen int) {
+	var req struct {
+		Page string `json:"page"`
+	}
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req)
+	if req.Page != "" && len(req.Page) <= 64 {
+		a.pageMu.Lock()
+		a.pages[req.Page] = time.Now()
+		a.pageMu.Unlock()
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// handleBye is a page saying it is being closed. Browsers send it as a
+// beacon, which cannot carry headers, so the token comes in the body.
+func (a *app) handleBye(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+		Page  string `json:"page"`
+	}
+	if !a.hosts[r.Host] || r.Method != "POST" ||
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req) != nil || req.Token != a.token {
+		fail(w, http.StatusForbidden, "not allowed")
+		return
+	}
+	a.pageMu.Lock()
+	delete(a.pages, req.Page)
+	a.pageMu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *app) handleQuit(w http.ResponseWriter, r *http.Request, s *Scan, gen int) {
+	writeJSON(w, 200, map[string]bool{"ok": true})
+	go func() {
+		time.Sleep(300 * time.Millisecond) // let the answer reach the page
+		os.Exit(0)
+	}()
+}
+
+// watch ends the program once no page has been open for a minute: started
+// by double-click there is no terminal to stop it from, and it would
+// otherwise stay in memory for good. A page that went silent without saying
+// goodbye (a crashed or discarded tab) counts as closed after half an hour.
+func (a *app) watch() {
+	idleSince := time.Now()
+	for now := range time.Tick(5 * time.Second) {
+		a.pageMu.Lock()
+		for id, seen := range a.pages {
+			if now.Sub(seen) > 30*time.Minute {
+				delete(a.pages, id)
+			}
+		}
+		open := len(a.pages)
+		a.pageMu.Unlock()
+		if open > 0 {
+			idleSince = now
+		} else if now.Sub(idleSince) > time.Minute {
+			os.Exit(0)
+		}
+	}
+}
+
+// serve scans and serves the page until the program is stopped. asApp is the
+// double-clicked form: one copy at a time, which ends when its page is closed.
+func serve(path string, wholeDisk bool, port int, open, asApp bool) error {
 	home, _ := os.UserHomeDir()
-	a := &app{home: home, hosts: map[string]bool{}}
+	a := &app{home: home, hosts: map[string]bool{}, pages: map[string]time.Time{}}
+
+	if asApp {
+		if url := runningCopy(port); url != "" {
+			// Already running: show its page instead of starting a second copy.
+			if open {
+				return exec.Command("/usr/bin/open", url).Run()
+			}
+			return nil
+		}
+	}
 
 	tok := make([]byte, 16)
 	if _, err := rand.Read(tok); err != nil {
@@ -522,7 +638,7 @@ func serve(path string, wholeDisk bool, port int, open bool) error {
 	// Local only: the page is never reachable from another machine.
 	var ln net.Listener
 	var err error
-	for p := port; p < port+20; p++ {
+	for p := port; p < port+portTries; p++ {
 		ln, err = net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(p))
 		if err == nil {
 			port = p
@@ -559,11 +675,18 @@ func serve(path string, wholeDisk bool, port int, open bool) error {
 	mux.HandleFunc("/api/path", a.guard("GET", a.handlePath))
 	mux.HandleFunc("/api/reveal", a.guard("POST", a.handleReveal))
 	mux.HandleFunc("/api/scan", a.guard("POST", a.handleScan))
+	mux.HandleFunc("/api/alive", a.guard("POST", a.handleAlive))
+	mux.HandleFunc("/api/quit", a.guard("POST", a.handleQuit))
+	mux.HandleFunc("/api/bye", a.handleBye)
+	mux.HandleFunc("/api/hello", a.handleHello)
 
 	url := "http://127.0.0.1:" + strconv.Itoa(port) + "/"
 	fmt.Printf("Storage Analyzer is running at %s\nPress Ctrl+C to stop.\n", url)
 	if open {
 		exec.Command("/usr/bin/open", url).Start()
+	}
+	if asApp {
+		go a.watch()
 	}
 	return http.Serve(ln, mux)
 }

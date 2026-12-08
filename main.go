@@ -4,8 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -76,10 +78,27 @@ func main() {
 		return
 	}
 
-	if err := serve(path, *wholeDisk, *port, !*noOpen); err != nil {
+	asApp := inAppBundle()
+	if err := serve(path, *wholeDisk, *port, !*noOpen, asApp); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
+		if asApp {
+			alert("Storage Analyzer could not start: " + err.Error())
+		}
 		os.Exit(1)
 	}
+}
+
+// inAppBundle reports whether the program runs as Storage Analyzer.app, that
+// is, was started by double-click rather than from a terminal.
+func inAppBundle() bool {
+	exe, err := os.Executable()
+	return err == nil && strings.Contains(exe, ".app/Contents/MacOS/")
+}
+
+// alert shows a message when there is no terminal to print it in.
+func alert(msg string) {
+	msg = strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(msg)
+	exec.Command("/usr/bin/osascript", "-e", `display alert "Storage Analyzer" message "`+msg+`"`).Run()
 }
 
 func printSummary(sc *Scan) {
