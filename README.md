@@ -22,7 +22,7 @@ macOS asks two things the first time:
   because the app is not notarized by Apple (that takes a paid developer
   account). If you see a dialog like this:
 
-  <img src="docs/gatekeeper-not-opened.png" width="320" alt="“Disk Analyzer.app Not Opened — Apple could not verify Disk Analyzer.app is free of malware”">
+  <img src="docs/gatekeeper-not-opened.png" width="260" alt="“Disk Analyzer.app Not Opened — Apple could not verify Disk Analyzer.app is free of malware”">
 
   fix it in System Settings → Privacy & Security: scroll down to Security and
   press **Open Anyway**, as shown here:
