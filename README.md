@@ -14,7 +14,7 @@ the page, or a minute after you close its tab. Opening it again while it runs
 just shows the page again.
 
 It runs on macOS 12 or later, on Apple silicon and Intel. Nothing leaves your
-Mac: the page is served to this Mac only and the app contacts nothing else.
+Mac: the page is served to your Mac only and the app contacts nothing else.
 
 macOS asks two things the first time:
 
