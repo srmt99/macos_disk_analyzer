@@ -3,6 +3,10 @@
 Shows what takes up the space on your Mac as a sunburst chart you can click
 into, so you can find the biggest folders and files.
 
+It is fast, and scans breadth-first, level by level, in parallel: the top
+folders appear almost at once and keep filling in while the deeper scan
+carries on, so you can see what is using the space very quickly.
+
 ## Use it
 
 1. Download this repository (**Code → Download ZIP**, or `git clone`).
