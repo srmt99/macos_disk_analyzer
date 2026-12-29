@@ -22,12 +22,12 @@ macOS asks two things the first time:
   because the app is not notarized by Apple (that takes a paid developer
   account). If you see a dialog like this:
 
-  ![“Disk Analyzer.app Not Opened — Apple could not verify Disk Analyzer.app is free of malware”](docs/gatekeeper-not-opened.png)
+  <img src="docs/gatekeeper-not-opened.png" width="320" alt="“Disk Analyzer.app Not Opened — Apple could not verify Disk Analyzer.app is free of malware”">
 
   fix it in System Settings → Privacy & Security: scroll down to Security and
   press **Open Anyway**, as shown here:
 
-  ![Privacy & Security settings, with Open Anyway under Security highlighted](docs/gatekeeper-open-anyway.png)
+  <img src="docs/gatekeeper-open-anyway.png" width="640" alt="Privacy & Security settings, with Open Anyway under Security highlighted">
 
   On macOS 14 and earlier, right-click the app and choose Open instead. A copy
   from `git clone`, or one you build yourself, opens without this step.
