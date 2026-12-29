@@ -20,10 +20,23 @@ macOS asks two things the first time:
 
 - **"Apple could not verify…"** A downloaded copy does not open straight away,
   because the app is not notarized by Apple (that takes a paid developer
-  account). Open System Settings → Privacy & Security, scroll down to Security
-  and press **Open Anyway**. On macOS 14 and earlier, right-click the app and
-  choose Open instead. A copy from `git clone`, or one you build yourself,
-  opens without this step.
+  account). If you see a dialog like this:
+
+  ![“Disk Analyzer.app Not Opened — Apple could not verify Disk Analyzer.app is free of malware”](docs/gatekeeper-not-opened.png)
+
+  fix it in System Settings → Privacy & Security: scroll down to Security and
+  press **Open Anyway**, as shown here:
+
+  ![Privacy & Security settings, with Open Anyway under Security highlighted](docs/gatekeeper-open-anyway.png)
+
+  On macOS 14 and earlier, right-click the app and choose Open instead. A copy
+  from `git clone`, or one you build yourself, opens without this step.
+
+  You do not have to take the download on trust. This code is open source
+  (MIT) and everything is in `src/`, so anyone can read it and check what it
+  does — and build the app themselves with `./src/build-app.sh`. The SHA-256
+  of the release zip is listed in the release notes, so you can check your
+  download matches it.
 - **Access to Desktop, Documents and Downloads.** For complete numbers give
   Disk Analyzer Full Disk Access instead (System Settings → Privacy &
   Security → Full Disk Access).
